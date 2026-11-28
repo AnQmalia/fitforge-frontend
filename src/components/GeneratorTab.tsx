@@ -36,7 +36,7 @@ interface Survey {
 
 interface GeneratedPlan {
   planContent: string;
-  source?: "openai" | "local";
+  source?: "gemini" | "openai";
 }
 
 const emptySurvey: Survey = {
@@ -323,20 +323,17 @@ export default function GeneratorTab() {
             <h3 className="text-xl font-bold text-white">
               Propozycja planu treningowego
             </h3>
+            {generatedPlan.source === "gemini" && (
+              <span className="rounded-full border border-mint/30 bg-mint/10 px-3 py-1 text-xs font-medium text-mint">
+                Google Gemini
+              </span>
+            )}
             {generatedPlan.source === "openai" && (
               <span className="rounded-full border border-mint/30 bg-mint/10 px-3 py-1 text-xs font-medium text-mint">
                 OpenAI
               </span>
             )}
           </div>
-
-          {generatedPlan.source === "local" && (
-            <p className="mt-2 text-xs text-muted">
-              Propozycja ułożona na podstawie bazy ćwiczeń (po dodaniu{" "}
-              <code className="text-mist">OpenAi:ApiKey</code> w konfiguracji
-              API plan wygeneruje OpenAI).
-            </p>
-          )}
 
           <div className="mt-4 whitespace-pre-wrap rounded-xl border border-line bg-inset p-5 text-sm leading-relaxed text-mist">
             {generatedPlan.planContent}
