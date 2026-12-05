@@ -36,7 +36,7 @@ interface Survey {
 
 interface GeneratedPlan {
   planContent: string;
-  source?: "gemini" | "openai";
+  source?: "gemini";
 }
 
 const emptySurvey: Survey = {
@@ -326,11 +326,6 @@ export default function GeneratorTab() {
             {generatedPlan.source === "gemini" && (
               <span className="rounded-full border border-mint/30 bg-mint/10 px-3 py-1 text-xs font-medium text-mint">
                 Google Gemini
-              </span>
-            )}
-            {generatedPlan.source === "openai" && (
-              <span className="rounded-full border border-mint/30 bg-mint/10 px-3 py-1 text-xs font-medium text-mint">
-                OpenAI
               </span>
             )}
           </div>
