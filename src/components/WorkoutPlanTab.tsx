@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getExerciseArt } from "../exerciseArt";
 import { getExercises, type Exercise } from "../api/exercisesApi";
 import {
   createWorkoutPlan,
@@ -227,21 +228,35 @@ export default function WorkoutPlanTab() {
             )}
 
             <div className="mt-4 space-y-4">
-              {draft.map((exercise, index) => (
+              {draft.map((exercise, index) => {
+                const art = getExerciseArt(exercise.exerciseName);
+
+                return (
                 <article key={exercise.key} className="bg-inset border border-line rounded-2xl p-4">
-                  <div className="flex justify-between gap-3">
-                    <div>
-                      <h3 className="font-bold text-white">
-                        {index + 1}. {exercise.exerciseName}
-                      </h3>
-                      {exercise.muscleGroup && (
-                        <p className="text-xs text-muted">{exercise.muscleGroup}</p>
+                  <div className="flex justify-between items-start gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {art && (
+                        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface p-1.5">
+                          <img
+                            src={art}
+                            alt={exercise.exerciseName}
+                            className="max-h-full max-w-full object-contain invert opacity-90"
+                          />
+                        </div>
                       )}
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-white">
+                          {index + 1}. {exercise.exerciseName}
+                        </h3>
+                        {exercise.muscleGroup && (
+                          <p className="text-xs text-muted">{exercise.muscleGroup}</p>
+                        )}
+                      </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => removeExercise(exercise.key)}
-                      className="text-sm text-red-300 hover:text-red-200"
+                      className="text-sm text-red-300 hover:text-red-200 shrink-0"
                     >
                       Usuń
                     </button>
@@ -307,7 +322,8 @@ export default function WorkoutPlanTab() {
                     +
                   </button>
                 </article>
-              ))}
+                );
+              })}
             </div>
 
             {formError && <p className="mt-4 text-sm text-red-400">{formError}</p>}
@@ -342,9 +358,24 @@ export default function WorkoutPlanTab() {
                 <div className="mt-3 space-y-3">
                   {[...groups.entries()]
                     .sort((a, b) => a[0] - b[0])
-                    .map(([order, sets]) => (
+                    .map(([order, sets]) => {
+                      const exerciseName = sets[0].exerciseName;
+                      const art = getExerciseArt(exerciseName);
+
+                      return (
                       <div key={order}>
-                        <p className="text-sm font-semibold text-white">{sets[0].exerciseName}</p>
+                        <div className="flex items-center gap-2.5">
+                          {art && (
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-inset p-1">
+                              <img
+                                src={art}
+                                alt={exerciseName}
+                                className="max-h-full max-w-full object-contain invert opacity-90"
+                              />
+                            </div>
+                          )}
+                          <p className="text-sm font-semibold text-white">{exerciseName}</p>
+                        </div>
                         <ul className="mt-2 space-y-2">
                           {[...sets]
                             .sort((a, b) => a.setNumber - b.setNumber)
@@ -358,7 +389,8 @@ export default function WorkoutPlanTab() {
                             ))}
                         </ul>
                       </div>
-                    ))}
+                      );
+                    })}
                 </div>
               </article>
             );
@@ -391,25 +423,40 @@ export default function WorkoutPlanTab() {
               </button>
             </div>
             <ul className="mt-4 space-y-2">
-              {exercises.map((exercise) => (
+              {exercises.map((exercise) => {
+                const art = getExerciseArt(exercise.name);
+
+                return (
                 <li key={exercise.id}>
                   <button
                     type="button"
                     onClick={() => addExercise(exercise)}
-                    className="w-full text-left bg-inset border border-line hover:border-mint rounded-xl px-4 py-3 transition-colors"
+                    className="w-full text-left bg-inset border border-line hover:border-mint rounded-xl px-4 py-3 transition-colors flex items-center gap-3"
                   >
-                    <span className="block font-medium text-white">{exercise.name}</span>
-                    {exercise.muscleGroup?.name && (
-                      <span className="block text-xs text-muted">
-                        {[
-                          exercise.muscleGroup.name,
-                          ...(exercise.secondaryMuscleGroups ?? []).map((g) => g.name),
-                        ].join(" · ")}
+                    {art && (
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface p-1">
+                        <img
+                          src={art}
+                          alt=""
+                          className="max-h-full max-w-full object-contain invert opacity-90"
+                        />
                       </span>
                     )}
+                    <span className="min-w-0">
+                      <span className="block font-medium text-white">{exercise.name}</span>
+                      {exercise.muscleGroup?.name && (
+                        <span className="block text-xs text-muted">
+                          {[
+                            exercise.muscleGroup.name,
+                            ...(exercise.secondaryMuscleGroups ?? []).map((g) => g.name),
+                          ].join(" · ")}
+                        </span>
+                      )}
+                    </span>
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </div>
         </div>

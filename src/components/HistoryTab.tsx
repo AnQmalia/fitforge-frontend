@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getExerciseArt } from "../exerciseArt";
 import {
   getWorkoutPlans,
   type SavedWorkoutPlan,
@@ -77,9 +78,23 @@ export default function HistoryTab() {
                 <span className="text-xs text-muted shrink-0">{formatDate(plan.createdAt)}</span>
               </div>
               <div className="mt-3 space-y-3">
-                {groupExercises(plan.items).map((exercise) => (
+                {groupExercises(plan.items).map((exercise) => {
+                  const art = getExerciseArt(exercise.name);
+
+                  return (
                   <div key={`${plan.id}-${exercise.order}`}>
-                    <p className="text-sm font-semibold text-white">{exercise.name}</p>
+                    <div className="flex items-center gap-2.5">
+                      {art && (
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-inset p-1">
+                          <img
+                            src={art}
+                            alt={exercise.name}
+                            className="max-h-full max-w-full object-contain invert opacity-90"
+                          />
+                        </div>
+                      )}
+                      <p className="text-sm font-semibold text-white">{exercise.name}</p>
+                    </div>
                     <ul className="mt-2 space-y-2">
                       {exercise.sets.map((set) => (
                         <li
@@ -91,7 +106,8 @@ export default function HistoryTab() {
                       ))}
                     </ul>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </article>
           ))}
