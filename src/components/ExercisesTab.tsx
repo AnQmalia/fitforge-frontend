@@ -1,5 +1,14 @@
 import { useState, useEffect, useMemo } from "react";
 import { getExerciseArt } from "../exerciseArt";
+import {
+  createExercise,
+  deleteExercise,
+  getExercises,
+  getMuscleGroups,
+  updateExercise,
+  type Exercise,
+  type MuscleGroup,
+} from "../api/exercisesApi";
 import chestIcon from "../assets/muscles/chest.svg";
 import backIcon from "../assets/muscles/back.svg";
 import bicepsIcon from "../assets/muscles/biceps.svg";
@@ -71,20 +80,6 @@ function HeartPulseIcon({ className = "h-11 w-11" }: { className?: string }) {
   );
 }
 
-interface MuscleGroup {
-  id: number;
-  name: string;
-}
-
-interface Exercise {
-  id: number;
-  name: string;
-  description?: string;
-  muscleGroup?: MuscleGroup;
-  secondaryMuscleGroups?: MuscleGroup[];
-  equipmentNeeded?: string;
-}
-
 const emptyForm = {
   name: "",
   muscleGroupId: "",
@@ -146,20 +141,15 @@ export default function ExercisesTab() {
   useEffect(() => {
     const fetchExercises = async () => {
       try {
-        const [response, groupsResponse] = await Promise.all([
-          fetch("http://localhost:5062/api/exercises"),
-          fetch("http://localhost:5062/api/musclegroups"),
+        const [data, loadedGroups] = await Promise.all([
+          getExercises(),
+          getMuscleGroups().catch(() => []),
         ]);
 
-        if (!response.ok) {
-          throw new Error("Nie udało się pobrać bazy ćwiczeń z serwera.");
-        }
-
-        const data = await response.json();
         setExercises(data);
 
-        if (groupsResponse.ok) {
-          setMuscleGroups(await groupsResponse.json());
+        if (loadedGroups.length > 0) {
+          setMuscleGroups(loadedGroups);
         }
       } catch (err: any) {
         setError(err.message || "Błąd połączenia z serwerem.");
@@ -315,29 +305,19 @@ export default function ExercisesTab() {
     setFormError("");
 
     const isEditing = editingId !== null;
-    const url = isEditing
-      ? `http://localhost:5062/api/exercises/${editingId}`
-      : "http://localhost:5062/api/exercises";
+    const payload = {
+      name,
+      muscleGroupId: Number(form.muscleGroupId),
+      secondaryMuscleGroupIds: form.secondaryMuscleGroupIds,
+      equipmentNeeded: form.equipmentNeeded.trim(),
+      description: form.description.trim(),
+    };
 
     try {
-      const response = await fetch(url, {
-        method: isEditing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          muscleGroupId: Number(form.muscleGroupId),
-          secondaryMuscleGroupIds: form.secondaryMuscleGroupIds,
-          equipmentNeeded: form.equipmentNeeded.trim(),
-          description: form.description.trim(),
-        }),
-      });
+      const saved = isEditing
+        ? await updateExercise(editingId, payload)
+        : await createExercise(payload);
 
-      if (!response.ok) {
-        const message = (await response.text()).trim();
-        throw new Error(message || "Nie udało się zapisać ćwiczenia.");
-      }
-
-      const saved: Exercise = await response.json();
       if (isEditing) {
         setExercises((current) =>
           current.map((item) => (item.id === saved.id ? saved : item)),
@@ -368,15 +348,7 @@ export default function ExercisesTab() {
     setDeleteError("");
 
     try {
-      const response = await fetch(
-        `http://localhost:5062/api/exercises/${pendingDelete.id}`,
-        { method: "DELETE" },
-      );
-
-      if (!response.ok) {
-        const message = (await response.text()).trim();
-        throw new Error(message || "Nie udało się usunąć ćwiczenia.");
-      }
+      await deleteExercise(pendingDelete.id);
 
       const id = pendingDelete.id;
       setExercises((current) => current.filter((item) => item.id !== id));

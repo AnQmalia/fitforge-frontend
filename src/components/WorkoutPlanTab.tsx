@@ -1,16 +1,11 @@
 import { useEffect, useState } from "react";
-
-interface MuscleGroup {
-  id: number;
-  name: string;
-}
-
-interface Exercise {
-  id: number;
-  name: string;
-  muscleGroup?: MuscleGroup;
-  secondaryMuscleGroups?: MuscleGroup[];
-}
+import { getExercises, type Exercise } from "../api/exercisesApi";
+import {
+  createWorkoutPlan,
+  getWorkoutPlans,
+  type SavedWorkoutPlan,
+  type SavedWorkoutPlanItem,
+} from "../api/workoutPlansApi";
 
 interface DraftSet {
   key: number;
@@ -26,22 +21,6 @@ interface DraftExercise {
   sets: DraftSet[];
 }
 
-interface SavedItem {
-  id: number;
-  exerciseId: number;
-  exerciseName: string;
-  targetReps: number;
-  weight: number;
-  setNumber: number;
-  exerciseOrder: number;
-}
-
-interface SavedPlan {
-  id: number;
-  name: string;
-  items: SavedItem[];
-}
-
 let nextKey = 1;
 
 function createSet(): DraftSet {
@@ -50,7 +29,7 @@ function createSet(): DraftSet {
 
 export default function WorkoutPlanTab() {
   const [exercises, setExercises] = useState<Exercise[]>([]);
-  const [plans, setPlans] = useState<SavedPlan[]>([]);
+  const [plans, setPlans] = useState<SavedWorkoutPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [planName, setPlanName] = useState("Mój plan");
@@ -61,24 +40,18 @@ export default function WorkoutPlanTab() {
   const [savedMessage, setSavedMessage] = useState("");
 
   const loadPlans = async () => {
-    const response = await fetch("http://localhost:5062/api/workoutplans");
-    if (!response.ok) throw new Error("Nie udało się pobrać planów.");
-    setPlans(await response.json());
+    setPlans(await getWorkoutPlans());
   };
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [exerciseResponse] = await Promise.all([
-          fetch("http://localhost:5062/api/exercises"),
+        const [loadedExercises] = await Promise.all([
+          getExercises(),
           loadPlans(),
         ]);
 
-        if (!exerciseResponse.ok) {
-          throw new Error("Nie udało się pobrać bazy ćwiczeń.");
-        }
-
-        setExercises(await exerciseResponse.json());
+        setExercises(loadedExercises);
       } catch (err: unknown) {
         setLoadError(err instanceof Error ? err.message : "Błąd połączenia z serwerem.");
       } finally {
@@ -185,27 +158,21 @@ export default function WorkoutPlanTab() {
     setSavedMessage("");
 
     try {
-      const response = await fetch("http://localhost:5062/api/workoutplans", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: 0,
-          name: planName.trim(),
-          items: draft.flatMap((exercise, exerciseIndex) =>
-            exercise.sets.map((set, setIndex) => ({
-              exerciseId: exercise.exerciseId,
-              dayOfWeek: "",
-              sets: 1,
-              targetReps: Number(set.reps),
-              weight: Number(set.weight),
-              setNumber: setIndex + 1,
-              exercisesOrder: exerciseIndex + 1,
-            }))
-          ),
-        }),
+      await createWorkoutPlan({
+        userId: 0,
+        name: planName.trim(),
+        items: draft.flatMap((exercise, exerciseIndex) =>
+          exercise.sets.map((set, setIndex) => ({
+            exerciseId: exercise.exerciseId,
+            dayOfWeek: "",
+            sets: 1,
+            targetReps: Number(set.reps),
+            weight: Number(set.weight),
+            setNumber: setIndex + 1,
+            exercisesOrder: exerciseIndex + 1,
+          }))
+        ),
       });
-
-      if (!response.ok) throw new Error("Nie udało się zapisać planu.");
 
       await loadPlans();
       setSavedMessage("Plan zapisany.");
@@ -362,7 +329,7 @@ export default function WorkoutPlanTab() {
         <section className="mt-6 space-y-4">
           <h3 className="font-bold text-white">Zapisane plany</h3>
           {plans.map((plan) => {
-            const groups = new Map<number, SavedItem[]>();
+            const groups = new Map<number, SavedWorkoutPlanItem[]>();
             for (const item of plan.items) {
               const group = groups.get(item.exerciseOrder) ?? [];
               group.push(item);

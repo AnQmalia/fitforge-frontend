@@ -1,20 +1,9 @@
 import { useEffect, useState } from "react";
-
-interface SavedItem {
-  id: number;
-  exerciseName: string;
-  targetReps: number;
-  weight: number;
-  setNumber: number;
-  exerciseOrder: number;
-}
-
-interface SavedPlan {
-  id: number;
-  name: string;
-  createdAt: string;
-  items: SavedItem[];
-}
+import {
+  getWorkoutPlans,
+  type SavedWorkoutPlan,
+  type SavedWorkoutPlanItem,
+} from "../api/workoutPlansApi";
 
 function formatDate(value: string) {
   const date = new Date(value);
@@ -22,8 +11,8 @@ function formatDate(value: string) {
   return date.toLocaleString("pl-PL", { dateStyle: "medium", timeStyle: "short" });
 }
 
-function groupExercises(items: SavedItem[]) {
-  const groups = new Map<number, SavedItem[]>();
+function groupExercises(items: SavedWorkoutPlanItem[]) {
+  const groups = new Map<number, SavedWorkoutPlanItem[]>();
   for (const item of items) {
     const group = groups.get(item.exerciseOrder) ?? [];
     group.push(item);
@@ -40,16 +29,14 @@ function groupExercises(items: SavedItem[]) {
 }
 
 export default function HistoryTab() {
-  const [plans, setPlans] = useState<SavedPlan[]>([]);
+  const [plans, setPlans] = useState<SavedWorkoutPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const load = async () => {
       try {
-        const response = await fetch("http://localhost:5062/api/workoutplans");
-        if (!response.ok) throw new Error("Nie udało się pobrać historii.");
-        setPlans(await response.json());
+        setPlans(await getWorkoutPlans());
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : "Błąd połączenia z serwerem.");
       } finally {

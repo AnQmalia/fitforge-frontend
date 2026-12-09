@@ -1,4 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  generateWorkoutPlan,
+  type GeneratedWorkoutPlanResponse,
+} from "../api/aiWorkoutApi";
 
 const STORAGE_KEY = "fitforge-survey";
 const PLAN_STORAGE_KEY = "fitforge-generated-plan";
@@ -34,10 +38,7 @@ interface Survey {
   equipment: string;
 }
 
-interface GeneratedPlan {
-  planContent: string;
-  source?: "gemini";
-}
+type GeneratedPlan = GeneratedWorkoutPlanResponse;
 
 const emptySurvey: Survey = {
   age: "",
@@ -135,32 +136,12 @@ export default function GeneratorTab() {
     setGenerateError("");
 
     try {
-      const response = await fetch(
-        "http://localhost:5062/api/aiworkout/generate",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fitnessGoal: currentSurvey.goal,
-            experienceLevel: currentSurvey.experience,
-            equipmentAvailable: currentSurvey.equipment,
-          }),
-        },
-      );
+      const nextPlan = await generateWorkoutPlan({
+        fitnessGoal: currentSurvey.goal,
+        experienceLevel: currentSurvey.experience,
+        equipmentAvailable: currentSurvey.equipment,
+      });
 
-      const data = await response.json().catch(() => null);
-      if (!response.ok) {
-        const message =
-          data?.error ||
-          data?.message ||
-          "Nie udało się wygenerować propozycji planu.";
-        throw new Error(message);
-      }
-
-      const nextPlan: GeneratedPlan = {
-        planContent: data?.planContent ?? "",
-        source: data?.source,
-      };
       setGeneratedPlan(nextPlan);
       localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(nextPlan));
     } catch (err: unknown) {
