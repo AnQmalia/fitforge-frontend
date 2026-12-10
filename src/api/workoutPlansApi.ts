@@ -56,3 +56,28 @@ export const createWorkoutPlan = async (
     throw new Error("Nie udało się zapisać planu.");
   }
 };
+
+export const updateWorkoutPlan = async (
+  id: number,
+  payload: CreateWorkoutPlanPayload,
+): Promise<void> => {
+  const response = await fetch(`${API_URL}/workoutplans/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    throw new Error("Nie udało się zaktualizować planu.");
+  }
+};
+
+export const deleteWorkoutPlan = async (id: number): Promise<void> => {
+  const response = await fetch(`${API_URL}/workoutplans/${id}`, {
+    method: "DELETE",
+  });
+
+  if (!response.ok) {
+    throw new Error("Nie udało się usunąć planu.");
+  }
+};

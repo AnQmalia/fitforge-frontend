@@ -4,9 +4,11 @@ import HistoryTab from "./components/HistoryTab";
 import ExercisesTab from "./components/ExercisesTab";
 import CalorieTab from "./components/CalorieTab";
 import WorkoutPlanTab from "./components/WorkoutPlanTab";
+import type { SavedWorkoutPlan } from "./api/workoutPlansApi";
 
 function App() {
   const [activeTab, setActiveTab] = useState<number>(1);
+  const [editingPlan, setEditingPlan] = useState<SavedWorkoutPlan | null>(null);
 
   const tabs = [
     { id: 1, name: "Ankieta" },
@@ -16,18 +18,38 @@ function App() {
     { id: 5, name: "Plan treningowy" },
   ];
 
+  const handleSelectTab = (tabId: number) => {
+    setEditingPlan(null);
+    setActiveTab(tabId);
+  };
+
+  const handleEditPlan = (plan: SavedWorkoutPlan) => {
+    setEditingPlan(plan);
+    setActiveTab(5);
+  };
+
+  const handleFinishEdit = () => {
+    setEditingPlan(null);
+    setActiveTab(2);
+  };
+
   const renderActiveComponent = () => {
     switch (activeTab) {
       case 1:
         return <GeneratorTab />;
       case 2:
-        return <HistoryTab />;
+        return <HistoryTab onEditPlan={handleEditPlan} />;
       case 3:
         return <ExercisesTab />;
       case 4:
         return <CalorieTab />;
       case 5:
-        return <WorkoutPlanTab />;
+        return (
+          <WorkoutPlanTab
+            editingPlan={editingPlan}
+            onFinishEdit={handleFinishEdit}
+          />
+        );
       default:
         return <GeneratorTab />;
     }
@@ -45,7 +67,7 @@ function App() {
           {tabs.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => handleSelectTab(tab.id)}
               className={`w-full px-3 py-2.5 rounded-xl text-left text-sm font-medium transition-colors ${
                 activeTab === tab.id
                   ? "bg-mint/15 text-mint"
