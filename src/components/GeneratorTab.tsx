@@ -1,4 +1,7 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import {
   generateWorkoutPlan,
   type GeneratedWorkoutPlanResponse,
@@ -28,26 +31,49 @@ const EQUIPMENT_OPTIONS = [
   "Brak sprzętu (w domu)",
 ] as const;
 
-interface Survey {
-  age: string;
-  gender: string;
-  weight: string;
-  height: string;
-  experience: string;
-  goal: string;
-  equipment: string;
-}
+const surveySchema = z.object({
+  age: z
+    .string()
+    .refine((value) => {
+      const age = Number(value);
+      return value !== "" && Number.isInteger(age) && age >= 14 && age <= 100;
+    }, "Podaj wiek od 14 do 100 lat."),
+  gender: z.enum(GENDERS, { error: "Wybierz płeć." }),
+  weight: z
+    .string()
+    .refine((value) => {
+      const weight = Number(value);
+      return value !== "" && !Number.isNaN(weight) && weight >= 30 && weight <= 300;
+    }, "Podaj wagę od 30 do 300 kg."),
+  height: z
+    .string()
+    .refine((value) => {
+      const height = Number(value);
+      return (
+        value !== "" &&
+        Number.isInteger(height) &&
+        height >= 100 &&
+        height <= 250
+      );
+    }, "Podaj wzrost od 100 do 250 cm."),
+  experience: z.enum(EXPERIENCE_LEVELS, {
+    error: "Wybierz poziom doświadczenia.",
+  }),
+  goal: z.enum(GOALS, { error: "Wybierz cel." }),
+  equipment: z.enum(EQUIPMENT_OPTIONS, { error: "Wybierz dostępny sprzęt." }),
+});
 
+type Survey = z.infer<typeof surveySchema>;
 type GeneratedPlan = GeneratedWorkoutPlanResponse;
 
 const emptySurvey: Survey = {
   age: "",
-  gender: "",
+  gender: "" as Survey["gender"],
   weight: "",
   height: "",
-  experience: "",
-  goal: "",
-  equipment: "",
+  experience: "" as Survey["experience"],
+  goal: "" as Survey["goal"],
+  equipment: "" as Survey["equipment"],
 };
 
 function loadSurvey(): Survey | null {
@@ -77,59 +103,31 @@ function loadGeneratedPlan(): GeneratedPlan | null {
 }
 
 export default function GeneratorTab() {
-  const [survey, setSurvey] = useState<Survey>(emptySurvey);
   const [saved, setSaved] = useState(false);
-  const [errors, setErrors] = useState<Partial<Record<keyof Survey, string>>>(
-    {},
-  );
   const [generatedPlan, setGeneratedPlan] = useState<GeneratedPlan | null>(
     loadGeneratedPlan,
   );
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState("");
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<Survey>({
+    resolver: zodResolver(surveySchema),
+    defaultValues: emptySurvey,
+  });
 
   useEffect(() => {
     const stored = loadSurvey();
     if (stored) {
-      setSurvey(stored);
+      reset(stored);
       setSaved(true);
     }
-  }, []);
+  }, [reset]);
 
-  const update = (field: keyof Survey, value: string) => {
-    setSurvey((current) => ({ ...current, [field]: value }));
-    setErrors((current) => ({ ...current, [field]: undefined }));
-    setSaved(false);
-  };
-
-  const validate = () => {
-    const next: Partial<Record<keyof Survey, string>> = {};
-    const age = Number(survey.age);
-    const weight = Number(survey.weight);
-    const height = Number(survey.height);
-
-    if (!survey.age || !Number.isInteger(age) || age < 14 || age > 100) {
-      next.age = "Podaj wiek od 14 do 100 lat.";
-    }
-    if (!survey.gender) next.gender = "Wybierz płeć.";
-    if (!survey.weight || Number.isNaN(weight) || weight < 30 || weight > 300) {
-      next.weight = "Podaj wagę od 30 do 300 kg.";
-    }
-    if (
-      !survey.height ||
-      !Number.isInteger(height) ||
-      height < 100 ||
-      height > 250
-    ) {
-      next.height = "Podaj wzrost od 100 do 250 cm.";
-    }
-    if (!survey.experience) next.experience = "Wybierz poziom doświadczenia.";
-    if (!survey.goal) next.goal = "Wybierz cel.";
-    if (!survey.equipment) next.equipment = "Wybierz dostępny sprzęt.";
-
-    setErrors(next);
-    return Object.keys(next).length === 0;
-  };
+  const markUnsaved = () => setSaved(false);
 
   const generatePlan = async (currentSurvey: Survey) => {
     setGenerating(true);
@@ -155,41 +153,37 @@ export default function GeneratorTab() {
     }
   };
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!validate()) return;
+  const onSubmit = handleSubmit(async (survey) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(survey));
     setSaved(true);
     await generatePlan(survey);
-  };
+  });
 
   return (
     <div className="w-full max-w-2xl space-y-6">
       <form
-        onSubmit={handleSubmit}
+        onSubmit={onSubmit}
         className="w-full bg-surface border border-line rounded-2xl p-8"
         noValidate
       >
         <h2 className="text-2xl font-bold text-white">Ankieta</h2>
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Wiek" error={errors.age}>
+          <Field label="Wiek" error={errors.age?.message}>
             <input
               type="number"
               min={14}
               max={100}
               inputMode="numeric"
-              value={survey.age}
-              onChange={(event) => update("age", event.target.value)}
               placeholder="np. 25"
               className={inputClass(Boolean(errors.age))}
+              {...register("age", { onChange: markUnsaved })}
             />
           </Field>
 
-          <Field label="Płeć" error={errors.gender}>
+          <Field label="Płeć" error={errors.gender?.message}>
             <select
-              value={survey.gender}
-              onChange={(event) => update("gender", event.target.value)}
               className={inputClass(Boolean(errors.gender))}
+              {...register("gender", { onChange: markUnsaved })}
             >
               <option value="">Wybierz</option>
               {GENDERS.map((option) => (
@@ -200,40 +194,37 @@ export default function GeneratorTab() {
             </select>
           </Field>
 
-          <Field label="Waga (kg)" error={errors.weight}>
+          <Field label="Waga (kg)" error={errors.weight?.message}>
             <input
               type="number"
               min={30}
               max={300}
               step="0.1"
               inputMode="decimal"
-              value={survey.weight}
-              onChange={(event) => update("weight", event.target.value)}
               placeholder="np. 72"
               className={inputClass(Boolean(errors.weight))}
+              {...register("weight", { onChange: markUnsaved })}
             />
           </Field>
 
-          <Field label="Wzrost (cm)" error={errors.height}>
+          <Field label="Wzrost (cm)" error={errors.height?.message}>
             <input
               type="number"
               min={100}
               max={250}
               inputMode="numeric"
-              value={survey.height}
-              onChange={(event) => update("height", event.target.value)}
               placeholder="np. 178"
               className={inputClass(Boolean(errors.height))}
+              {...register("height", { onChange: markUnsaved })}
             />
           </Field>
         </div>
 
         <div className="mt-4 space-y-4">
-          <Field label="Poziom doświadczenia" error={errors.experience}>
+          <Field label="Poziom doświadczenia" error={errors.experience?.message}>
             <select
-              value={survey.experience}
-              onChange={(event) => update("experience", event.target.value)}
               className={inputClass(Boolean(errors.experience))}
+              {...register("experience", { onChange: markUnsaved })}
             >
               <option value="">Wybierz</option>
               {EXPERIENCE_LEVELS.map((option) => (
@@ -244,11 +235,10 @@ export default function GeneratorTab() {
             </select>
           </Field>
 
-          <Field label="Co chcesz osiągnąć?" error={errors.goal}>
+          <Field label="Co chcesz osiągnąć?" error={errors.goal?.message}>
             <select
-              value={survey.goal}
-              onChange={(event) => update("goal", event.target.value)}
               className={inputClass(Boolean(errors.goal))}
+              {...register("goal", { onChange: markUnsaved })}
             >
               <option value="">Wybierz</option>
               {GOALS.map((option) => (
@@ -259,11 +249,10 @@ export default function GeneratorTab() {
             </select>
           </Field>
 
-          <Field label="Dostępny sprzęt" error={errors.equipment}>
+          <Field label="Dostępny sprzęt" error={errors.equipment?.message}>
             <select
-              value={survey.equipment}
-              onChange={(event) => update("equipment", event.target.value)}
               className={inputClass(Boolean(errors.equipment))}
+              {...register("equipment", { onChange: markUnsaved })}
             >
               <option value="">Wybierz</option>
               {EQUIPMENT_OPTIONS.map((option) => (
