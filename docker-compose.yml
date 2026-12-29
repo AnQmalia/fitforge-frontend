@@ -1,0 +1,8 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        VITE_API_URL: http://localhost:5062/api
+    ports:
+      - "8080:80"
