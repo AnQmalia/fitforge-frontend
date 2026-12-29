@@ -89,6 +89,65 @@ const emptyForm = {
 };
 
 const FAVORITES_KEY = "fitforge-favorites";
+const PAGE_SIZE = 10;
+
+const fallbackExercises: Exercise[] = [
+  {
+    id: 1,
+    name: "Wyciskanie sztangi na ławce poziomej",
+    muscleGroup: { id: 1, name: "Klatka piersiowa" },
+    equipmentNeeded: "Sztanga, ławka",
+  },
+  {
+    id: 2,
+    name: "Przysiady ze sztangą na plecach",
+    muscleGroup: { id: 9, name: "Czworogłowe uda" },
+    equipmentNeeded: "Sztanga, stojaki",
+  },
+  {
+    id: 3,
+    name: "Martwy ciąg klasyczny",
+    muscleGroup: { id: 3, name: "Plecy" },
+    equipmentNeeded: "Sztanga",
+  },
+  {
+    id: 4,
+    name: "Podciąganie na drążku nachwytem",
+    muscleGroup: { id: 3, name: "Plecy" },
+    equipmentNeeded: "Drążek",
+  },
+  {
+    id: 5,
+    name: "Wyciskanie żołnierskie",
+    muscleGroup: { id: 4, name: "Barki" },
+    equipmentNeeded: "Sztanga",
+  },
+  {
+    id: 6,
+    name: "Uginanie przedramion z hantlami",
+    muscleGroup: { id: 5, name: "Biceps" },
+    equipmentNeeded: "Hantle",
+  },
+];
+
+function exerciseCountLabel(count: number) {
+  if (count === 1) return "1 ćwiczenie";
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `${count} ćwiczenia`;
+  }
+  return `${count} ćwiczeń`;
+}
+
+function visiblePageNumbers(current: number, total: number) {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, index) => index + 1);
+  }
+
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  return [...pages].filter((page) => page >= 1 && page <= total).sort((a, b) => a - b);
+}
 
 function readFavorites(): number[] {
   try {
@@ -121,6 +180,7 @@ export default function ExercisesTab() {
   const [pendingDelete, setPendingDelete] = useState<Exercise | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     if (!selected && !formOpen && !pendingDelete) return;
@@ -151,47 +211,9 @@ export default function ExercisesTab() {
         if (loadedGroups.length > 0) {
           setMuscleGroups(loadedGroups);
         }
-      } catch (err: any) {
-        setError(err.message || "Błąd połączenia z serwerem.");
-
-        setExercises([
-          {
-            id: 1,
-            name: "Wyciskanie sztangi na ławce poziomej",
-            muscleGroup: { id: 1, name: "Klatka piersiowa" },
-            equipmentNeeded: "Sztanga, ławka",
-          },
-          {
-            id: 2,
-            name: "Przysiady ze sztangą na plecach",
-            muscleGroup: { id: 9, name: "Czworogłowe uda" },
-            equipmentNeeded: "Sztanga, stojaki",
-          },
-          {
-            id: 3,
-            name: "Martwy ciąg klasyczny",
-            muscleGroup: { id: 3, name: "Plecy" },
-            equipmentNeeded: "Sztanga",
-          },
-          {
-            id: 4,
-            name: "Podciąganie na drążku nachwytem",
-            muscleGroup: { id: 3, name: "Plecy" },
-            equipmentNeeded: "Drążek",
-          },
-          {
-            id: 5,
-            name: "Wyciskanie żołnierskie",
-            muscleGroup: { id: 4, name: "Barki" },
-            equipmentNeeded: "Sztanga",
-          },
-          {
-            id: 6,
-            name: "Uginanie przedramion z hantlami",
-            muscleGroup: { id: 5, name: "Biceps" },
-            equipmentNeeded: "Hantle",
-          },
-        ]);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "Błąd połączenia z serwerem.");
+        setExercises(fallbackExercises);
       } finally {
         setLoading(false);
       }
@@ -213,7 +235,7 @@ export default function ExercisesTab() {
     return orderGroups(Array.from(byId.values()));
   }, [muscleGroups, exercises]);
 
-  const visibleExercises = useMemo(() => {
+  const filteredExercises = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("pl");
 
     return exercises.filter((exercise) => {
@@ -234,7 +256,19 @@ export default function ExercisesTab() {
     });
   }, [exercises, query, selectedGroupIds, favoritesOnly, favoriteIds]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredExercises.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+  const visibleExercises = filteredExercises.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+
   const toggleGroup = (id: number) => {
+    setPage(1);
     setSelectedGroupIds((current) =>
       current.includes(id)
         ? current.filter((item) => item !== id)
@@ -325,6 +359,10 @@ export default function ExercisesTab() {
         setSelected((current) => (current?.id === saved.id ? saved : current));
       } else {
         setExercises((current) => [...current, saved]);
+        setQuery("");
+        setSelectedGroupIds([]);
+        setFavoritesOnly(false);
+        setPage(Math.ceil((exercises.length + 1) / PAGE_SIZE));
       }
       setFormOpen(false);
       setEditingId(null);
@@ -375,7 +413,10 @@ export default function ExercisesTab() {
             <input
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
               placeholder="Szukaj ćwiczenia po nazwie"
               aria-label="Szukaj ćwiczenia po nazwie"
               className="w-80 rounded-full border border-line bg-inset px-5 py-2.5 text-base text-white placeholder:text-muted outline-none focus:border-mint sm:w-96"
@@ -398,7 +439,10 @@ export default function ExercisesTab() {
               type="button"
               aria-label="Ulubione"
               aria-pressed={favoritesOnly}
-              onClick={() => setFavoritesOnly((current) => !current)}
+              onClick={() => {
+                setPage(1);
+                setFavoritesOnly((current) => !current);
+              }}
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md border transition-colors ${
                 favoritesOnly
                   ? "border-amber-400 bg-amber-950/40 text-amber-200"
@@ -646,6 +690,50 @@ export default function ExercisesTab() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {!loading && filteredExercises.length > 0 && (
+        <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
+          <p className="text-sm text-muted">
+            {exerciseCountLabel(filteredExercises.length)}
+            {totalPages > 1 ? ` · strona ${currentPage} z ${totalPages}` : ""}
+          </p>
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage(Math.max(1, currentPage - 1))}
+                disabled={currentPage <= 1}
+                className="rounded-full border border-line bg-surface px-4 py-2 text-sm text-mist hover:border-mint/50 disabled:opacity-40"
+              >
+                Poprzednia
+              </button>
+              {visiblePageNumbers(currentPage, totalPages).map((pageNumber) => (
+                <button
+                  key={pageNumber}
+                  type="button"
+                  onClick={() => setPage(pageNumber)}
+                  aria-current={pageNumber === currentPage ? "page" : undefined}
+                  className={`h-10 min-w-10 rounded-full border px-3 text-sm transition-colors ${
+                    pageNumber === currentPage
+                      ? "border-mint bg-mint/15 text-mint"
+                      : "border-line bg-surface text-mist hover:border-mint/50"
+                  }`}
+                >
+                  {pageNumber}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
+                disabled={currentPage >= totalPages}
+                className="rounded-full border border-line bg-surface px-4 py-2 text-sm text-mist hover:border-mint/50 disabled:opacity-40"
+              >
+                Następna
+              </button>
+            </div>
+          )}
         </div>
       )}
 
